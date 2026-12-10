@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self Syllabus</title>
+<meta name="description" content="A personal planner that treats ambitious goals like courses, broken into assignments with due dates, with a built-in planner and a copy-and-paste handoff to Claude.">
+<meta name="theme-color" content="#2f4ad0">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a course syllabus for your own life. Schedule rows with mono due dates,
+   a highlighter swipe on whatever is due today, projects shown as numbered "courses". */
+:root {
+  --paper: #f3f4f7;
+  --sheet: #ffffff;
+  --ink: #171a2b;
+  --muted: #5c6176;
+  --rule: #dcdfe8;
+  --accent: #2f4ad0;
+  --accent-ink: #ffffff;
+  --highlight: #ffe45c;
+  --late: #c2362b;
+  --ok: #1f7a4d;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --radius: 10px;
+  --p0: #2f4ad0; --p1: #c2362b; --p2: #1f7a4d; --p3: #8a4fc7; --p4: #c47a12; --p5: #13808c;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #10121a; --sheet: #181b26; --ink: #e8eaf3; --muted: #9ba1b6; --rule: #2a2e3e;
+    --accent: #8199ff; --accent-ink: #0d1020; --highlight: rgba(255, 222, 80, 0.28);
+    --late: #ff7f70; --ok: #5fd39a;
+    --p0: #8199ff; --p1: #ff7f70; --p2: #5fd39a; --p3: #c39bff; --p4: #f0b14e; --p5: #4fd0dc;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #10121a; --sheet: #181b26; --ink: #e8eaf3; --muted: #9ba1b6; --rule: #2a2e3e;
+  --accent: #8199ff; --accent-ink: #0d1020; --highlight: rgba(255, 222, 80, 0.28);
+  --late: #ff7f70; --ok: #5fd39a;
+  --p0: #8199ff; --p1: #ff7f70; --p2: #5fd39a; --p3: #c39bff; --p4: #f0b14e; --p5: #4fd0dc;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--paper); color: var(--ink); font: 15px/1.5 var(--body); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+[hidden] { display: none !important; }
+
+/* Header */
+.top { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--rule); }
+.top-in { max-width: 1120px; margin: 0 auto; padding: 14px 20px 0; display: grid; gap: 10px; }
+.brand-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.brand h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+.brand h1 span { background: linear-gradient(transparent 55%, var(--highlight) 55%, var(--highlight) 92%, transparent 92%); padding: 0 2px; }
+.term { font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+.top-tools { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+nav.tabs { display: flex; gap: 4px; overflow-x: auto; }
+.tab { border: 0; background: none; padding: 9px 14px 11px; cursor: pointer; color: var(--muted); font-weight: 600; border-bottom: 3px solid transparent; white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.tab .count { font-family: var(--mono); font-size: 12px; margin-left: 6px; padding: 1px 6px; border-radius: 99px; background: var(--late); color: #fff; }
+
+.btn { border: 1px solid var(--rule); background: var(--sheet); border-radius: 8px; padding: 8px 14px; cursor: pointer; font-weight: 500; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.ghost { background: none; border-color: transparent; color: var(--muted); }
+.btn.ghost:hover { color: var(--ink); border-color: var(--rule); }
+.btn.danger { color: var(--late); }
+.btn.small { padding: 5px 10px; font-size: 13.5px; }
+.btn:disabled { opacity: 0.5; cursor: default; }
+
+main { max-width: 1120px; margin: 0 auto; padding: 22px 20px 60px; }
+.banner { border: 1px dashed var(--rule); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 18px; color: var(--muted); font-size: 14px; }
+
+/* Today */
+.today-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+@media (max-width: 860px) { .today-grid { grid-template-columns: minmax(0, 1fr); } }
+.quick { display: flex; flex-wrap: wrap; gap: 8px; background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); padding: 10px; margin-bottom: 22px; }
+.quick input, .quick select, .field input, .field select, .field textarea {
+  border: 1px solid var(--rule); background: var(--paper); border-radius: 7px; padding: 8px 10px; min-width: 0;
+}
+.quick #qa-title { flex: 1 1 240px; }
+.quick #qa-date { flex: 0 1 150px; }
+.quick #qa-time { flex: 0 1 110px; }
+.quick #qa-project { flex: 0 1 170px; }
+
+.section { margin-bottom: 26px; }
+.sec-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); margin-bottom: 2px; }
+.sec-head h2 { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.sec-head .mono { font-size: 12.5px; color: var(--muted); }
+.sec-head.late { border-bottom-color: var(--late); }
+.sec-head.late h2 { color: var(--late); }
+
+.row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 6px; border-bottom: 1px solid var(--rule); position: relative; }
+.row:hover { background: color-mix(in srgb, var(--sheet) 70%, transparent); }
+.row .title { cursor: pointer; overflow-wrap: anywhere; }
+.row .title:hover { text-decoration: underline; text-decoration-color: var(--muted); }
+.row.is-today .title-text { background: linear-gradient(transparent 50%, var(--highlight) 50%, var(--highlight) 94%, transparent 94%); }
+.row.is-late { box-shadow: inset 3px 0 0 var(--late); }
+.row.done .title-text { text-decoration: line-through; color: var(--muted); background: none; }
+.row .meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 3px; font-size: 12.5px; color: var(--muted); }
+.row .due { font-family: var(--mono); font-size: 12.5px; text-align: right; white-space: nowrap; padding-top: 2px; }
+.row .due.late { color: var(--late); font-weight: 500; }
+.check { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
+.code { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.04em; padding: 1px 7px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
+.empty { padding: 14px 6px; color: var(--muted); }
+
+.side { display: grid; gap: 18px; }
+.card { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); padding: 16px; }
+.card h3 { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { display: grid; gap: 2px; }
+.stat b { font-family: var(--display); font-size: 30px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 12.5px; color: var(--muted); }
+.stat.late b { color: var(--late); }
+.course { display: grid; gap: 5px; padding: 8px 0; border-top: 1px solid var(--rule); }
+.course:first-of-type { border-top: 0; }
+.course-top { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
+.bar { height: 6px; border-radius: 99px; background: var(--rule); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 99px; }
+.notify-card p { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+
+/* Projects */
+.proj-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.proj-head h2 { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.proj-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 18px; }
+.proj { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--radius); padding: 18px; display: grid; gap: 10px; border-top: 5px solid var(--pc); align-content: start; }
+.proj h3 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.proj .goal { margin: 0; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.proj .facts { display: flex; gap: 14px; flex-wrap: wrap; font-family: var(--mono); font-size: 12.5px; color: var(--muted); }
+.alist { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+.alist li { display: grid; grid-template-columns: 34px 22px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 7px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+.alist .num { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 2px; }
+.alist .t { cursor: pointer; overflow-wrap: anywhere; }
+.alist .d { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; padding-top: 2px; }
+.alist .d.late { color: var(--late); }
+.alist li.done .t { text-decoration: line-through; color: var(--muted); }
+.proj-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.add-inline { display: flex; gap: 6px; flex-wrap: wrap; }
+.add-inline input { flex: 1 1 140px; border: 1px solid var(--rule); background: var(--paper); border-radius: 7px; padding: 6px 9px; min-width: 0; font-size: 14px; }
+.add-inline input[type="date"] { flex: 0 1 140px; }
+.newproj { display: grid; gap: 10px; }
+
+/* Forms */
+.field { display: grid; gap: 4px; }
+.field label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+
+/* Overlay */
+.overlay { position: fixed; inset: 0; background: rgba(10, 12, 20, 0.45); display: grid; place-items: center; padding: 16px; z-index: 20; }
+.dialog { background: var(--sheet); border: 1px solid var(--rule); border-radius: 14px; padding: 20px; width: min(520px, 100%); max-height: 100%; overflow: auto; display: grid; gap: 12px; }
+.dialog h2 { font-size: 20px; }
+.dialog .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.dialog .actions .left { margin-right: auto; }
+
+/* Plan */
+.planner { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
+@media (max-width: 860px) { .planner { grid-template-columns: minmax(0, 1fr); } }
+.plan-main { display: grid; gap: 18px; min-width: 0; }
+.card-title { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 4px; }
+.card > p.lede { margin: 0 0 14px; color: var(--muted); font-size: 14px; }
+.plan-form { display: grid; gap: 12px; }
+.field textarea { resize: vertical; }
+.steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.steps a { color: var(--accent); font-weight: 600; }
+.handoff { display: grid; gap: 10px; border: 2px dashed var(--accent); }
+.handoff textarea { width: 100%; border: 1px solid var(--rule); background: var(--paper); border-radius: 7px; padding: 8px 10px; font-size: 13.5px; }
+.handoff textarea[readonly] { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.handoff details summary { cursor: pointer; color: var(--muted); font-size: 13.5px; }
+.handoff details[open] summary { margin-bottom: 8px; }
+.error-text { color: var(--late); margin: 0; font-size: 14px; }
+.picks { list-style: none; margin: 0 0 12px; padding: 0; }
+.picks li { display: grid; gap: 2px; padding: 8px 0; border-top: 1px solid var(--rule); font-size: 14px; }
+.picks li:first-child { border-top: 0; }
+.picks .why { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.picks .why.late { color: var(--late); }
+.picks .t { cursor: pointer; }
+.picks .t:hover { text-decoration: underline; }
+.plan { justify-self: stretch; background: var(--sheet); border: 2px solid var(--accent); border-radius: 12px; padding: 16px; display: grid; gap: 10px; }
+.plan .eyebrow { font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.06em; color: var(--accent); text-transform: uppercase; }
+.plan h3 { font-size: 19px; }
+.plan ol { list-style: none; margin: 0; padding: 0; }
+.plan li { display: grid; grid-template-columns: 22px 34px minmax(0, 1fr) auto; gap: 8px; padding: 7px 0; border-top: 1px solid var(--rule); align-items: start; font-size: 14px; }
+.plan li .n { font-family: var(--mono); font-size: 12px; color: var(--muted); padding-top: 2px; }
+.plan li .nt { color: var(--muted); font-size: 13px; }
+.plan li input[type="date"] { border: 1px solid var(--rule); background: var(--paper); border-radius: 6px; padding: 3px 6px; font-family: var(--mono); font-size: 12px; }
+.plan .done-note { color: var(--ok); font-weight: 600; }
+
+.toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 10px; z-index: 30; font-size: 14px; max-width: calc(100% - 32px); }
+
+.loading { padding: 60px 0; text-align: center; color: var(--muted); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .plan { animation: rise 0.22s ease-out both; }
+  @keyframes rise { from { transform: translateY(4px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+}
+@media (max-width: 520px) {
+  .brand h1 { font-size: 24px; }
+  .row { grid-template-columns: 24px minmax(0, 1fr); }
+  .row .due { grid-column: 2; text-align: left; padding-top: 0; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand-row">
+      <div class="brand">
+        <h1><span>Self Syllabus</span></h1>
+        <span class="term" id="term"></span>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button class="tab" role="tab" id="tab-today" data-view="today" aria-selected="true">Schedule<span class="count" id="late-count" hidden></span></button>
+      <button class="tab" role="tab" id="tab-projects" data-view="projects" aria-selected="false">Projects</button>
+      <button class="tab" role="tab" id="tab-plan" data-view="plan" aria-selected="false">Plan</button>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="loading" id="loading">Opening your syllabus…</div>
+  <div id="storage-banner" class="banner" hidden></div>
+
+  <!-- Schedule -->
+  <section id="view-today" hidden>
+    <form class="quick" id="quick-add" autocomplete="off">
+      <input id="qa-title" placeholder="Add a task, e.g. Draft chapter 2 outline" aria-label="Task title" required>
+      <input id="qa-date" type="date" aria-label="Due date">
+      <input id="qa-time" type="time" aria-label="Due time (optional)">
+      <select id="qa-project" aria-label="Project"></select>
+      <button class="btn primary" type="submit">Add task</button>
+    </form>
+    <div class="today-grid">
+      <div id="schedule"></div>
+      <aside class="side">
+        <div class="card">
+          <h3>This week at a glance</h3>
+          <div class="stats" id="stats"></div>
+        </div>
+        <div class="card notify-card" id="notify-card">
+          <h3>Reminders</h3>
+          <p id="notify-text">Checking…</p>
+          <button class="btn small" id="notify-btn" hidden></button>
+        </div>
+        <div class="card">
+          <h3>Your projects</h3>
+          <div id="courses"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Projects -->
+  <section id="view-projects" hidden>
+    <div class="proj-head">
+      <div>
+        <h2>Projects</h2>
+        <div class="muted">Each big goal is a course. Its tasks are the assignments.</div>
+      </div>
+      <div class="proj-actions">
+        <button class="btn" id="example-btn">Add an example project</button>
+        <button class="btn primary" id="newproj-btn">New project</button>
+      </div>
+    </div>
+    <div class="proj-grid" id="proj-grid"></div>
+  </section>
+
+  <!-- Plan -->
+  <section id="view-plan" hidden>
+    <div class="planner">
+      <div class="plan-main">
+        <div class="card">
+          <h2 class="card-title">Plan a goal</h2>
+          <p class="lede">Describe it once. Build a quick plan right here, or hand it to Claude for one tailored to your goal.</p>
+          <form class="plan-form" id="plan-form" autocomplete="off">
+            <div class="field"><label for="pf-name">Goal</label><input id="pf-name" placeholder="e.g. Launch a podcast" required></div>
+            <div class="field"><label for="pf-goal">What does done look like? (optional)</label><textarea id="pf-goal" rows="2" placeholder="e.g. Three episodes published on Spotify"></textarea></div>
+            <div class="field-row">
+              <div class="field"><label for="pf-target">Finish by</label><input id="pf-target" type="date"></div>
+              <div class="field"><label for="pf-hours">Hours per week</label><input id="pf-hours" type="number" min="1" max="60" value="4"></div>
+              <div class="field"><label for="pf-kind">Kind of goal</label>
+                <select id="pf-kind">
+                  <option value="build">Build or make something</option>
+                  <option value="learn">Learn a skill</option>
+                  <option value="write">Write something</option>
+                  <option value="fitness">Fitness or habit</option>
+                  <option value="apply">Apply for something</option>
+                  <option value="other">Something else</option>
+                </select>
+              </div>
+            </div>
+            <p class="error-text" id="pf-error" hidden></p>
+            <div class="proj-actions">
+              <button type="button" class="btn primary" id="pf-quick">Build a quick plan</button>
+              <button type="button" class="btn" id="pf-claude">Copy a request for Claude</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card handoff" id="handoff" hidden>
+          <h3>Plan with Claude</h3>
+          <ol class="steps">
+            <li id="handoff-step1">Request copied. <a href="https://claude.ai/new" target="_blank" rel="noopener">Open claude.ai</a> and paste it into a new chat. Any AI chatbot works too.</li>
+            <li>When Claude answers, copy its whole reply and paste it below.</li>
+          </ol>
+          <details id="handoff-details">
+            <summary>See or copy the request again</summary>
+            <textarea id="handoff-prompt" rows="10" readonly aria-label="Request for Claude"></textarea>
+            <button type="button" class="btn small" id="handoff-copy" style="margin-top:6px">Copy request</button>
+          </details>
+          <textarea id="handoff-reply" rows="6" placeholder="Paste Claude's reply here" aria-label="Claude's reply"></textarea>
+          <p class="error-text" id="handoff-error" hidden></p>
+          <div class="proj-actions">
+            <button type="button" class="btn primary" id="handoff-read">Show the plan</button>
+            <button type="button" class="btn ghost" id="handoff-cancel">Cancel</button>
+          </div>
+        </div>
+
+        <div id="plan-result"></div>
+      </div>
+      <aside class="side">
+        <div class="card">
+          <h3>What should I do today?</h3>
+          <div id="today-picks"></div>
+          <button class="btn small" id="today-claude">Ask Claude instead</button>
+        </div>
+        <div class="card">
+          <h3>How plans work</h3>
+          <p class="muted" style="margin:0;font-size:14px">Quick plans use a standard set of steps for that kind of goal. Claude plans are tailored to you and use your own Claude account, with no API key. Either way, nothing is added until you choose the assignments you want and press Add.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<div id="overlay-root"></div>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k === "style") el.setAttribute("style", v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k in el && k !== "list") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  return el;
+}
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayStr = () => ymd(new Date());
+const dayNum = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
+const diffDays = (a, b) => dayNum(b) - dayNum(a);
+const addDays = (s, n) => { const [y, m, d] = s.split("-").map(Number); return ymd(new Date(y, m - 1, d + n)); };
+const isYmd = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(dayNum(s));
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function fmtDate(s) { const [y, m, d] = s.split("-").map(Number); const dt = new Date(y, m - 1, d); return `${DOW[dt.getDay()]} ${MON[m - 1]} ${d}`; }
+function fmtTime(t) { if (!t) return ""; let [H, M] = t.split(":").map(Number); const ap = H >= 12 ? "PM" : "AM"; H = H % 12 || 12; return `${H}:${pad(M)} ${ap}`; }
+function isoWeek(d) { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 86400000 + 1) / 7); }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function dueLabel(t) {
+  if (!t.due) return "No date";
+  const n = diffDays(todayStr(), t.due); const time = t.time ? " " + fmtTime(t.time) : "";
+  if (n === 0) return "Today" + time;
+  if (n === 1) return "Tomorrow" + time;
+  if (n === -1) return "Yesterday";
+  if (n < 0) return `${-n} days late`;
+  if (n < 7) return fmtDate(t.due).slice(0, 3) + time;
+  return fmtDate(t.due);
+}
+function toast(msg) {
+  const el = h("div", { class: "toast", role: "status", text: msg });
+  document.body.append(el); setTimeout(() => el.remove(), 3200);
+}
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+
+/* ---------- state & storage ---------- */
+// Everything is saved in this browser's localStorage: each person who opens the app has their own list.
+const S = { mode: "loading", tasks: new Map(), projects: new Map(), view: "today", showDone: false };
+const LOCAL_KEY = "selfsyllabus.local.v1";
+
+function render() { if (S.mode === "loading") return; renderToday(); renderProjects(); renderLateCount(); renderPlanSide(); }
+
+function initStore() {
+  S.mode = "local";
+  const data = lsGet(LOCAL_KEY, { tasks: [], projects: [] });
+  for (const t of data.tasks || []) S.tasks.set(t.id, t);
+  for (const p of data.projects || []) S.projects.set(p.id, p);
+  try { localStorage.setItem("selfsyllabus.probe", "1"); localStorage.removeItem("selfsyllabus.probe"); }
+  catch { const b = $("#storage-banner"); b.hidden = false; b.textContent = "This browser is blocking storage (private mode?), so your tasks will disappear when you close the tab."; }
+  ready();
+}
+function saveLocal() { lsSet(LOCAL_KEY, { tasks: [...S.tasks.values()], projects: [...S.projects.values()] }); }
+// Keep several open tabs in sync.
+window.addEventListener("storage", e => {
+  if (e.key !== LOCAL_KEY) return;
+  const data = lsGet(LOCAL_KEY, { tasks: [], projects: [] });
+  S.tasks = new Map((data.tasks || []).map(t => [t.id, t])); S.projects = new Map((data.projects || []).map(p => [p.id, p]));
+  render();
+});
+
+function write(kind, item, del = false) {
+  const map = kind === "task" ? S.tasks : S.projects;
+  if (del) map.delete(item.id); else map.set(item.id, item);
+  render();
+  saveLocal();
+}
+const saveTask = t => write("task", t);
+const deleteTask = t => write("task", t, true);
+const saveProject = p => write("project", p);
+const deleteProject = p => write("project", p, true);
+
+function ready() {
+  renderPlanResult();
+  $("#loading").hidden = true;
+  showView(location.hash.slice(1) || "today");
+  render();
+}
+
+/* ---------- views ---------- */
+function showView(v) {
+  if (v === "coach") v = "plan"; // old links
+  if (!["today", "projects", "plan"].includes(v)) v = "today";
+  S.view = v;
+  for (const name of ["today", "projects", "plan"]) {
+    $("#view-" + name).hidden = name !== v || S.mode === "loading";
+    $("#tab-" + name).setAttribute("aria-selected", String(name === v));
+  }
+  if (location.hash.slice(1) !== v) history.replaceState(null, "", "#" + v);
+}
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
+window.addEventListener("hashchange", () => showView(location.hash.slice(1)));
+
+function projColor(p) { return `var(--p${(p && p.color) || 0})`; }
+function projectChip(p) { return p ? h("span", { class: "code", style: `color:${projColor(p)}`, text: p.code }) : null; }
+const openTasks = () => [...S.tasks.values()].filter(t => !t.done);
+const sortTasks = arr => arr.sort((a, b) => (a.due || "9999") .localeCompare(b.due || "9999") || (a.time || "99").localeCompare(b.time || "99") || (a.createdAt || 0) - (b.createdAt || 0));
+
+function renderLateCount() {
+  const today = todayStr(); const n = openTasks().filter(t => t.due && t.due < today).length;
+  const el = $("#late-count"); el.hidden = !n; el.textContent = n; el.title = `${n} overdue`;
+}
+
+function taskRow(t) {
+  const today = todayStr(); const p = S.projects.get(t.projectId);
+  const late = !t.done && t.due && t.due < today; const isToday = !t.done && t.due === today;
+  return h("div", { class: `row${late ? " is-late" : ""}${isToday ? " is-today" : ""}${t.done ? " done" : ""}` },
+    h("input", { type: "checkbox", class: "check", checked: !!t.done, "aria-label": `Mark "${t.title}" ${t.done ? "not done" : "done"}`,
+      onchange: e => saveTask({ ...t, done: e.target.checked, doneAt: e.target.checked ? Date.now() : null }) }),
+    h("div", null,
+      h("div", { class: "title", tabindex: "0", role: "button", onclick: () => editTask(t), onkeydown: e => { if (e.key === "Enter") editTask(t); } },
+        h("span", { class: "title-text", text: t.title })),
+      (p || t.notes) ? h("div", { class: "meta" }, projectChip(p), t.notes ? h("span", { text: t.notes.length > 80 ? t.notes.slice(0, 80) + "…" : t.notes }) : null) : null),
+    h("div", { class: `due${late ? " late" : ""}`, text: dueLabel(t) }));
+}
+
+function section(title, sub, items, opts = {}) {
+  return h("div", { class: "section" },
+    h("div", { class: `sec-head${opts.late ? " late" : ""}` }, h("h2", { text: title }), sub ? h("span", { class: "mono", text: sub }) : null),
+    items.length ? items.map(taskRow) : h("div", { class: "empty", text: opts.empty || "Nothing here." }));
+}
+
+function renderToday() {
+  const today = todayStr(); const now = new Date();
+  $("#term").textContent = `Week ${isoWeek(now)} · ${fmtDate(today)}, ${now.getFullYear()}`;
+  // project select
+  const sel = $("#qa-project"); const cur = sel.value;
+  sel.replaceChildren(h("option", { value: "", text: "No project" }), ...[...S.projects.values()].sort((a, b) => a.createdAt - b.createdAt).map(p => h("option", { value: p.id, text: `${p.code} · ${p.name}` })));
+  sel.value = S.projects.has(cur) ? cur : "";
+
+  const open = sortTasks(openTasks());
+  const late = open.filter(t => t.due && t.due < today);
+  const tod = open.filter(t => t.due === today);
+  const week = open.filter(t => t.due && t.due > today && diffDays(today, t.due) <= 6);
+  const later = open.filter(t => t.due && diffDays(today, t.due) > 6);
+  const someday = open.filter(t => !t.due);
+  const done = [...S.tasks.values()].filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+
+  const out = [];
+  if (!S.tasks.size) {
+    out.push(h("div", { class: "card" },
+      h("h3", { text: "Your schedule is empty" }),
+      h("p", { class: "muted", style: "margin:0 0 12px", text: "Add a task above, or plan something ambitious and break it into assignments with due dates." }),
+      h("div", { class: "proj-actions" },
+        h("button", { class: "btn primary", text: "Plan a goal", onclick: () => showView("plan") }),
+        h("button", { class: "btn", text: "Add an example project", onclick: addExample }))));
+  } else {
+    if (late.length) out.push(section("Overdue", `${late.length} late`, late, { late: true }));
+    out.push(section("Due today", fmtDate(today), tod, { empty: late.length ? "Nothing new today. Catch up on the overdue ones." : "Nothing due today." }));
+    out.push(section("This week", `${fmtDate(addDays(today, 1))} – ${fmtDate(addDays(today, 6))}`, week, { empty: "Nothing else due this week." }));
+    if (later.length) out.push(section("Later", `${later.length} coming up`, later));
+    if (someday.length) out.push(section("No due date", "give these a date to get reminders", someday));
+    if (done.length) {
+      out.push(h("div", { class: "section" },
+        h("button", { class: "btn ghost small", text: S.showDone ? `Hide completed (${done.length})` : `Show completed (${done.length})`, onclick: () => { S.showDone = !S.showDone; renderToday(); } }),
+        S.showDone ? done.slice(0, 30).map(taskRow) : null));
+    }
+  }
+  $("#schedule").replaceChildren(...out);
+
+  const doneThisWeek = done.filter(t => t.doneAt && Date.now() - t.doneAt < 7 * 86400000).length;
+  $("#stats").replaceChildren(
+    h("div", { class: "stat late" }, h("b", { text: late.length }), h("span", { text: "overdue" })),
+    h("div", { class: "stat" }, h("b", { text: tod.length + week.length }), h("span", { text: "due in 7 days" })),
+    h("div", { class: "stat" }, h("b", { text: doneThisWeek }), h("span", { text: "done in 7 days" })));
+
+  const ps = [...S.projects.values()].sort((a, b) => a.createdAt - b.createdAt);
+  $("#courses").replaceChildren(...(ps.length ? ps.map(p => {
+    const all = [...S.tasks.values()].filter(t => t.projectId === p.id); const d = all.filter(t => t.done).length;
+    const pct = all.length ? Math.round(d / all.length * 100) : 0;
+    return h("div", { class: "course" },
+      h("div", { class: "course-top" }, h("span", null, projectChip(p), " ", h("span", { text: p.name })), h("span", { class: "mono muted", text: `${d}/${all.length}` })),
+      h("div", { class: "bar", role: "img", "aria-label": `${pct}% complete` }, h("i", { style: `width:${pct}%;background:${projColor(p)}` })));
+  }) : [h("div", { class: "muted", style: "font-size:14px", text: "No projects yet." })]));
+}
+
+$("#quick-add").addEventListener("submit", e => {
+  e.preventDefault();
+  const title = $("#qa-title").value.trim(); if (!title) return;
+  saveTask({ id: uid(), title, due: $("#qa-date").value || "", time: $("#qa-time").value || "", projectId: $("#qa-project").value || "", notes: "", done: false, createdAt: Date.now() });
+  $("#qa-title").value = ""; $("#qa-time").value = ""; $("#qa-title").focus();
+});
+
+/* ---------- projects ---------- */
+function makeCode(name) {
+  const word = (name.replace(/^example:\s*/i, "").match(/[A-Za-z]{3,}/g) || ["PROJ"]).find(w => !/^(the|and|for|with|learn|build|make|start|write|get|launch|run|finish|create|become|improve|read|apply|train|study|ship|plan|practice|complete|master)$/i.test(w)) || "PROJ";
+  const base = word.slice(0, 5).toUpperCase(); const used = new Set([...S.projects.values()].map(p => p.code));
+  for (let n = 101; ; n++) if (!used.has(`${base} ${n}`)) return `${base} ${n}`;
+}
+function nextColor() { const used = [...S.projects.values()].map(p => p.color); for (let i = 0; i < 6; i++) if (!used.includes(i)) return i; return S.projects.size % 6; }
+function newProject(name, goal = "", target = "") {
+  return { id: uid(), name, goal, target: isYmd(target) ? target : "", code: makeCode(name), color: nextColor(), createdAt: Date.now() };
+}
+
+function renderProjects() {
+  const today = todayStr();
+  const ps = [...S.projects.values()].sort((a, b) => a.createdAt - b.createdAt);
+  const cards = ps.map(p => {
+    const all = sortTasks([...S.tasks.values()].filter(t => t.projectId === p.id));
+    const d = all.filter(t => t.done).length;
+    const nextUp = all.find(t => !t.done);
+    let armed = false;
+    const delBtn = h("button", { class: "btn small ghost danger", text: "Delete project", onclick: () => {
+      if (!armed) { armed = true; delBtn.textContent = all.length ? `Delete project and its ${all.length} tasks?` : "Delete this project?"; setTimeout(() => { armed = false; delBtn.textContent = "Delete project"; }, 4000); return; }
+      all.forEach(t => deleteTask(t)); deleteProject(p); toast(`Deleted ${p.name}.`);
+    } });
+    const ti = h("input", { placeholder: "Add an assignment", "aria-label": `New assignment for ${p.name}` });
+    const di = h("input", { type: "date", "aria-label": "Due date" });
+    return h("article", { class: "proj", style: `--pc:${projColor(p)}` },
+      h("div", null, projectChip(p)),
+      h("h3", { text: p.name }),
+      p.goal ? h("p", { class: "goal", text: p.goal }) : null,
+      h("div", { class: "facts" },
+        h("span", { text: `${d}/${all.length} done` }),
+        p.target ? h("span", { text: `Finish by ${fmtDate(p.target)}` + (p.target >= today ? ` · ${diffDays(today, p.target)} days left` : " · past target") }) : null,
+        nextUp ? h("span", { text: `Next: ${dueLabel(nextUp)}` }) : null),
+      all.length ? h("ol", { class: "alist" }, all.map((t, i) => {
+        const late = !t.done && t.due && t.due < today;
+        return h("li", { class: t.done ? "done" : "" },
+          h("span", { class: "num", text: `A${i + 1}` }),
+          h("input", { type: "checkbox", class: "check", checked: !!t.done, "aria-label": `Mark "${t.title}" done`, onchange: e => saveTask({ ...t, done: e.target.checked, doneAt: e.target.checked ? Date.now() : null }) }),
+          h("span", { class: "t", tabindex: "0", role: "button", text: t.title, onclick: () => editTask(t), onkeydown: e => { if (e.key === "Enter") editTask(t); } }),
+          h("span", { class: `d${late ? " late" : ""}`, text: t.due ? fmtDate(t.due) : "—" }));
+      })) : h("div", { class: "muted", style: "font-size:14px", text: "No assignments yet." }),
+      h("form", { class: "add-inline", onsubmit: e => { e.preventDefault(); const title = ti.value.trim(); if (!title) return; saveTask({ id: uid(), title, due: di.value || "", time: "", projectId: p.id, notes: "", done: false, createdAt: Date.now() }); ti.value = ""; ti.focus(); } },
+        ti, di, h("button", { class: "btn small", type: "submit", text: "Add" })),
+      h("div", { class: "proj-actions" },
+        h("button", { class: "btn small primary", text: all.length ? "Plan the rest" : "Plan this project", onclick: () => startPlan(p) }),
+        h("button", { class: "btn small ghost", text: "Edit", onclick: () => editProject(p) }),
+        delBtn));
+  });
+  if (!ps.length) cards.push(h("div", { class: "card" }, h("h3", { text: "No projects yet" }), h("p", { class: "muted", style: "margin:0", text: "Create one for each ambitious goal, like learning an instrument, applying to grad school or shipping a side project. The Plan tab can fill it with assignments." })));
+  $("#proj-grid").replaceChildren(...cards);
+}
+
+$("#newproj-btn").addEventListener("click", () => editProject(null));
+$("#example-btn").addEventListener("click", addExample);
+function addExample() {
+  const t = todayStr();
+  const p = newProject("Example: Run a 10K", "Go from running 2 km to finishing a 10K race comfortably.", addDays(t, 42));
+  saveProject(p);
+  const items = [["Buy running shoes and log a 2 km baseline run", 1], ["Pick a 10K race and register", 3], ["Complete week 1 plan: three 20-minute runs", 7], ["Run 5 km without stopping", 17], ["Run 8 km long run", 31], ["Taper week: two easy 4 km runs", 39], ["Race day: finish the 10K", 42]];
+  items.forEach(([title, n], i) => saveTask({ id: uid(), title, due: addDays(t, n), time: "", projectId: p.id, notes: "", done: false, createdAt: Date.now() + i }));
+  toast("Added an example project. Delete it any time from Projects.");
+  showView("projects");
+}
+
+/* ---------- dialogs ---------- */
+function openDialog(title, body, actions) {
+  const root = $("#overlay-root");
+  const close = () => { root.replaceChildren(); document.removeEventListener("keydown", onKey); };
+  const onKey = e => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onKey);
+  const dlg = h("div", { class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": title }, h("h2", { text: title }), body, h("div", { class: "actions" }, actions(close)));
+  root.replaceChildren(h("div", { class: "overlay", onclick: e => { if (e.target === e.currentTarget) close(); } }, dlg));
+  const first = dlg.querySelector("input, textarea, select"); if (first) first.focus();
+}
+function field(label, input) { return h("div", { class: "field" }, h("label", { for: input.id, text: label }), input); }
+
+function editTask(t) {
+  const ti = h("input", { id: "ed-title", value: t.title });
+  const di = h("input", { id: "ed-date", type: "date", value: t.due || "" });
+  const tm = h("input", { id: "ed-time", type: "time", value: t.time || "" });
+  const ps = h("select", { id: "ed-project" }, h("option", { value: "", text: "No project" }), [...S.projects.values()].map(p => h("option", { value: p.id, text: `${p.code} · ${p.name}` })));
+  ps.value = S.projects.has(t.projectId) ? t.projectId : "";
+  const no = h("textarea", { id: "ed-notes", rows: 4, value: t.notes || "" });
+  let armed = false;
+  openDialog("Edit task", h("div", { style: "display:grid;gap:12px" }, field("Task", ti), h("div", { class: "field-row" }, field("Due date", di), field("Time (optional)", tm)), field("Project", ps), field("Notes", no)), close => [
+    h("button", { class: "btn ghost danger left", text: "Delete", onclick: e => { if (!armed) { armed = true; e.target.textContent = "Press again to delete"; return; } deleteTask(t); close(); toast("Task deleted."); } }),
+    h("button", { class: "btn", text: "Cancel", onclick: close }),
+    h("button", { class: "btn primary", text: "Save", onclick: () => { const title = ti.value.trim(); if (!title) { ti.focus(); return; } saveTask({ ...t, title, due: di.value || "", time: tm.value || "", projectId: ps.value, notes: no.value.trim() }); close(); } })]);
+}
+function editProject(p) {
+  const ni = h("input", { id: "pj-name", value: p ? p.name : "", placeholder: "e.g. Learn conversational Spanish" });
+  const gi = h("textarea", { id: "pj-goal", rows: 3, value: p ? p.goal : "", placeholder: "What does done look like?" });
+  const di = h("input", { id: "pj-target", type: "date", value: p ? p.target : "" });
+  openDialog(p ? "Edit project" : "New project", h("div", { style: "display:grid;gap:12px" }, field("Project name", ni), field("Goal", gi), field("Finish by (optional)", di)), close => [
+    h("button", { class: "btn", text: "Cancel", onclick: close }),
+    !p ? h("button", { class: "btn", text: "Create and plan it", onclick: () => { const np = save(); if (np) startPlan(np); } }) : null,
+    h("button", { class: "btn primary", text: p ? "Save" : "Create project", onclick: () => save() })]);
+  function save() {
+    const name = ni.value.trim(); if (!name) { ni.focus(); return null; }
+    const np = p ? { ...p, name, goal: gi.value.trim(), target: di.value || "" } : newProject(name, gi.value.trim(), di.value || "");
+    saveProject(np); $("#overlay-root").replaceChildren(); return np;
+  }
+}
+
+/* ---------- planning: built-in quick plans + copy/paste handoff to Claude ---------- */
+const PENDING_KEY = "selfsyllabus.pending.v1";
+let pending = lsGet(PENDING_KEY, null); // { plan, added?, source: "quick" | "claude" }
+const savePending = () => lsSet(PENDING_KEY, pending);
+
+// Each step: [position from 0 (start) to 1 (finish date), title, notes]. {g} = goal, {h} = hours per week.
+const TEMPLATES = {
+  learn: [
+    [0.02, "Choose one main resource and schedule practice", "A course, book, teacher or app. Block {h} h/week in your calendar."],
+    [0.12, "Finish the first lesson or chapter", "Write down 3 things you learned."],
+    [0.28, "Practice set 1: drill the basics", "Do it without looking at your notes."],
+    [0.45, "Midpoint check: list what's still hard", "Adjust the plan if you're behind."],
+    [0.62, "Make a mini project using what you've learned", "Something small you can show someone."],
+    [0.80, "Get feedback from someone more experienced", "Ask them one specific question."],
+    [1.00, "Final showcase: {g}", "Record it, present it or test yourself."],
+  ],
+  build: [
+    [0.02, "Write a one-page brief", "Who it's for, what done looks like, what's out of scope."],
+    [0.12, "Research 3 examples and pick an approach", "Note what you'll copy and what you'll do differently."],
+    [0.25, "Make a rough first version", "Ugly is fine. It just has to exist."],
+    [0.45, "Show it to 2 people and collect feedback", "Write their comments down word for word."],
+    [0.65, "Second version: fix the biggest problems", "Start with the feedback you heard twice."],
+    [0.85, "Polish and run final checks", "Make a short checklist and go through it."],
+    [1.00, "Launch: {g}", "Share it, ship it or hand it in."],
+  ],
+  write: [
+    [0.02, "Make an outline", "Main points in order, one line each."],
+    [0.12, "Research and collect notes for each section", "Every section has at least one source or idea."],
+    [0.35, "Write the first half of the draft", "Don't edit yet."],
+    [0.55, "Finish the full first draft", "Beginning to end, however rough."],
+    [0.70, "Revise for structure and argument", "Each paragraph earns its place."],
+    [0.85, "Get one person to read it and comment", ""],
+    [1.00, "Final edit and submit: {g}", ""],
+  ],
+  fitness: [
+    [0.02, "Measure your starting point", "Write down today's numbers."],
+    [0.05, "Plan your weekly routine", "Pick days and times that add up to {h} h/week."],
+    [0.25, "Check-in: did you hit every session?", "If not, make the routine easier, not stricter."],
+    [0.45, "Step up: make sessions a little harder", ""],
+    [0.65, "Midpoint test against your starting point", "Compare with the numbers from day one."],
+    [0.85, "Hardest week: get close to your goal", ""],
+    [1.00, "Goal day: {g}", "Then rest and decide what's next."],
+  ],
+  apply: [
+    [0.02, "List every requirement and deadline", "Documents, fees and dates in one place."],
+    [0.10, "Gather documents: transcripts, CV, portfolio", ""],
+    [0.25, "Draft your main statement or cover letter", ""],
+    [0.40, "Ask for recommendations or references", "Give people at least 3 weeks."],
+    [0.60, "Revise your statement with feedback", ""],
+    [0.80, "Fill in every form and double-check it", ""],
+    [0.95, "Submit: {g}", "Aim a few days before the real deadline."],
+  ],
+  other: [
+    [0.02, "Define what finished looks like", "One sentence you could check off."],
+    [0.12, "Break it into 3 milestones", "Add them as tasks once you know them."],
+    [0.30, "Reach milestone 1", ""],
+    [0.55, "Reach milestone 2", ""],
+    [0.75, "Review: what's left, and what can you cut?", ""],
+    [0.90, "Reach milestone 3", ""],
+    [1.00, "Finish: {g}", "Celebrate and write down what you learned."],
+  ],
+};
+
+function readPlanForm() {
+  const name = $("#pf-name").value.trim();
+  const goal = $("#pf-goal").value.trim();
+  const target = $("#pf-target").value;
+  const hours = Math.min(60, Math.max(1, Number($("#pf-hours").value) || 4));
+  const kind = $("#pf-kind").value;
+  return { name, goal, target, hours, kind };
+}
+function formError(msg) { const e = $("#pf-error"); e.hidden = !msg; e.textContent = msg || ""; }
+
+function quickPlan() {
+  const f = readPlanForm(); const today = todayStr();
+  if (!f.name) { formError("Give your goal a name first."); $("#pf-name").focus(); return; }
+  const target = f.target || addDays(today, 42);
+  const span = diffDays(today, target);
+  if (span < 5) { formError("Pick a finish date at least 5 days from today, or leave it empty for 6 weeks."); $("#pf-target").focus(); return; }
+  formError("");
+  const steps = TEMPLATES[f.kind] || TEMPLATES.other;
+  let prev = 0;
+  const assignments = steps.map(([pos, title, notes], i) => {
+    let n = Math.round(pos * span);
+    if (i === 0) n = Math.min(3, Math.max(1, n));
+    n = Math.min(span, Math.max(n, prev)); prev = n;
+    const fill = s => s.replaceAll("{g}", f.name).replaceAll("{h}", String(f.hours));
+    return { title: fill(title), due: addDays(today, n), notes: fill(notes) };
+  });
+  const weeks = Math.max(1, Math.round(span / 7));
+  const plan = normalizePlan({ project: { name: f.name, goal: f.goal || `About ${f.hours * weeks} hours over ${weeks} week${weeks === 1 ? "" : "s"}.`, target }, assignments });
+  showPlan(plan, "quick");
+}
+
+function normalizePlan(input, fallbackName = "") {
+  const today = todayStr();
+  const name = String(input?.project?.name || fallbackName || "").trim().slice(0, 80);
+  const list = Array.isArray(input?.assignments) ? input.assignments : Array.isArray(input) ? input : [];
+  const assignments = list.slice(0, 15).map(a => ({
+    title: String(a?.title || "").trim().slice(0, 120),
+    due: isYmd(a?.due) ? (a.due < today ? today : a.due) : "",
+    notes: String(a?.notes || "").trim().slice(0, 240),
+  })).filter(a => a.title);
+  if (!name || !assignments.length) return null;
+  const target = isYmd(input?.project?.target) ? input.project.target : "";
+  return { project: { name, goal: String(input?.project?.goal || "").trim().slice(0, 240), target }, assignments };
+}
+
+function showPlan(plan, source) {
+  pending = { plan, source }; savePending(); renderPlanResult();
+  $("#plan-result").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderPlanResult() {
+  const box = $("#plan-result");
+  box.replaceChildren(pending && pending.plan ? planCard(pending) : "");
+}
+
+function planCard(p) {
+  const plan = p.plan; const today = todayStr();
+  const existing = [...S.projects.values()].find(x => x.name.toLowerCase() === plan.project.name.toLowerCase());
+  const rows = plan.assignments.map((a, i) => {
+    const cb = h("input", { type: "checkbox", class: "check", checked: true, disabled: !!p.added, "aria-label": `Include "${a.title}"` });
+    const dt = h("input", { type: "date", value: a.due, disabled: !!p.added, "aria-label": `Due date for "${a.title}"` });
+    return { a, cb, dt, el: h("li", null, cb, h("span", { class: "n", text: `A${i + 1}` }), h("div", null, h("div", { text: a.title }), a.notes ? h("div", { class: "nt", text: a.notes }) : null), dt) };
+  });
+  const addBtn = h("button", { class: "btn primary", text: existing ? `Add to ${existing.code}` : "Add project and assignments", onclick: () => {
+    const chosen = rows.filter(r => r.cb.checked);
+    if (!chosen.length) { toast("Check at least one assignment to add."); return; }
+    const proj = existing || newProject(plan.project.name, plan.project.goal || "", plan.project.target || "");
+    if (!existing) saveProject(proj);
+    chosen.forEach((r, i) => saveTask({ id: uid(), title: r.a.title, due: r.dt.value || "", time: "", projectId: proj.id, notes: r.a.notes || "", done: false, createdAt: Date.now() + i }));
+    pending = { ...p, added: { count: chosen.length, code: proj.code } }; savePending(); renderPlanResult();
+    toast(`Added ${chosen.length} assignments to ${proj.code}.`);
+  } });
+  const discard = h("button", { class: "btn ghost", text: p.added ? "Close" : "Discard", onclick: () => { pending = null; savePending(); renderPlanResult(); } });
+  const label = p.source === "claude" ? "Claude's plan" : "Quick plan";
+  return h("div", { class: "plan" },
+    h("div", { class: "eyebrow", text: p.added ? `Added · ${p.added.code}` : existing ? `${label} · adds to ${existing.code}` : label }),
+    h("h3", { text: plan.project.name }),
+    plan.project.goal ? h("div", { class: "muted", style: "font-size:14px", text: plan.project.goal }) : null,
+    plan.project.target ? h("div", { class: "mono muted", style: "font-size:12.5px", text: `Finish by ${fmtDate(plan.project.target)}${plan.project.target >= today ? ` · ${diffDays(today, plan.project.target)} days from today` : ""}` }) : null,
+    h("ol", null, rows.map(r => r.el)),
+    p.added
+      ? h("div", { class: "proj-actions" }, h("span", { class: "done-note", text: `Added ${p.added.count} assignments to ${p.added.code}. They're on your schedule.` }), discard)
+      : h("div", { class: "proj-actions" }, addBtn, discard, h("span", { class: "muted", style: "font-size:13px;align-self:center", text: "Uncheck or re-date anything first. You can rename tasks after adding them." })));
+}
+
+function plannerState() {
+  const today = todayStr(); const d = new Date();
+  const ps = [...S.projects.values()].map(p => {
+    const all = [...S.tasks.values()].filter(t => t.projectId === p.id);
+    return `- ${p.code} "${p.name}"${p.goal ? ` (goal: ${p.goal})` : ""}${p.target ? `, finish by ${p.target}` : ""}: ${all.filter(t => t.done).length}/${all.length} done`;
+  }).join("\n") || "(none)";
+  const open = sortTasks(openTasks()).slice(0, 60).map(t => {
+    const p = S.projects.get(t.projectId);
+    return `- [${t.due || "no date"}${t.time ? " " + t.time : ""}]${t.due && t.due < today ? " OVERDUE" : ""} ${t.title}${p ? ` (${p.code})` : ""}`;
+  }).join("\n") || "(none)";
+  return { today: `${DOW[d.getDay()]} ${today}`, ps, open };
+}
+
+function claudeRequest() {
+  const f = readPlanForm(); const st = plannerState();
+  const existing = [...S.projects.values()].find(x => x.name.toLowerCase() === f.name.toLowerCase());
+  const existingTasks = existing ? sortTasks([...S.tasks.values()].filter(t => t.projectId === existing.id)).map(t => `- ${t.done ? "[done] " : ""}${t.title}${t.due ? ` (due ${t.due})` : ""}`).join("\n") : "";
+  return `I'm planning a goal in my planner app, Self Syllabus, which treats goals like courses with assignment-style deadlines. Please be my planning coach.
+
+Goal: ${f.name}
+What done looks like: ${f.goal || "not decided yet, so suggest something concrete"}
+Finish by: ${f.target || "no fixed date, so suggest a realistic one"}
+Time I can spend: about ${f.hours} hours per week
+Today is ${st.today}.
+${existing ? `\nThis project already exists in my planner as "${existing.name}". Its current assignments:\n${existingTasks || "(none yet)"}\nOnly propose the assignments that are missing, and use exactly this project name.\n` : ""}
+My other tasks (avoid days that are already busy):
+${st.open}
+
+Please break this into 5 to 10 concrete assignments:
+- Each title starts with a verb and names a specific deliverable (like "Record a 2-minute pilot episode", not "Work on podcast"), under 70 characters.
+- Due dates in YYYY-MM-DD, spaced to fit my hours, the first within 3 days, the last on or before the finish date.
+- Notes: one line saying how I'll know it's done.
+
+Start with one or two lines of advice or assumptions. Then give the plan as JSON in a code block, in exactly this shape:
+\`\`\`json
+{"project": {"name": "${f.name.replace(/"/g, "'")}", "goal": "...", "target": "YYYY-MM-DD"}, "assignments": [{"title": "...", "due": "YYYY-MM-DD", "notes": "..."}]}
+\`\`\``;
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+
+async function startHandoff() {
+  const f = readPlanForm();
+  if (!f.name) { formError("Give your goal a name first."); $("#pf-name").focus(); return; }
+  formError("");
+  const text = claudeRequest();
+  const box = $("#handoff"); box.hidden = false;
+  $("#handoff-prompt").value = text; $("#handoff-error").hidden = true;
+  const ok = await copyText(text);
+  const step1 = $("#handoff-step1");
+  step1.firstChild.textContent = ok ? "Request copied. " : "Copy the request below (Ctrl+C), then ";
+  step1.querySelector("a").textContent = ok ? "Open claude.ai" : "open claude.ai";
+  if (!ok) { $("#handoff-details").open = true; const ta = $("#handoff-prompt"); ta.focus(); ta.select(); }
+  box.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (ok) toast("Copied. Paste it into claude.ai.");
+}
+
+function parsePlanReply(text, fallbackName) {
+  const candidates = [];
+  for (const m of text.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) candidates.push(m[1]);
+  const a = text.indexOf("{"), b = text.lastIndexOf("}");
+  if (a >= 0 && b > a) candidates.push(text.slice(a, b + 1));
+  for (const src of candidates) {
+    for (const s of [src, src.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/,\s*([}\]])/g, "$1")]) {
+      try { const plan = normalizePlan(JSON.parse(s), fallbackName); if (plan) return plan; } catch {}
+    }
+  }
+  return null;
+}
+
+function readHandoffReply() {
+  const text = $("#handoff-reply").value;
+  const err = $("#handoff-error");
+  if (!text.trim()) { err.hidden = false; err.textContent = "Paste Claude's reply first."; return; }
+  const plan = parsePlanReply(text, readPlanForm().name);
+  if (!plan) { err.hidden = false; err.textContent = "Couldn't find a plan in that text. Copy Claude's whole reply, including the part in the code block, and try again. If Claude didn't include one, ask it to \"give the plan as JSON in the shape I asked for\"."; return; }
+  err.hidden = true;
+  $("#handoff").hidden = true; $("#handoff-reply").value = "";
+  showPlan(plan, "claude");
+}
+
+function todayPicks() {
+  const today = todayStr();
+  const open = sortTasks(openTasks());
+  const picks = [
+    ...open.filter(t => t.due && t.due < today).map(t => ({ t, why: `${diffDays(t.due, today)} day${diffDays(t.due, today) === 1 ? "" : "s"} late`, late: true })),
+    ...open.filter(t => t.due === today).map(t => ({ t, why: t.time ? `Due today at ${fmtTime(t.time)}` : "Due today" })),
+    ...open.filter(t => t.due && t.due > today && diffDays(today, t.due) <= 7).map(t => ({ t, why: `Due ${fmtDate(t.due)}. Get a head start.` })),
+  ].slice(0, 3);
+  if (!picks.length) return h("p", { class: "muted", style: "margin:0 0 12px;font-size:14px", text: open.length ? "Nothing due this week. Pick something from a project and get ahead." : "No open tasks. Plan a goal to get started." });
+  return h("ul", { class: "picks" }, picks.map(({ t, why, late }) => {
+    const p = S.projects.get(t.projectId);
+    return h("li", null,
+      h("span", { class: "t", tabindex: "0", role: "button", text: t.title, onclick: () => editTask(t), onkeydown: e => { if (e.key === "Enter") editTask(t); } }),
+      h("span", { class: `why${late ? " late" : ""}`, text: (p ? p.code + " · " : "") + why }));
+  }));
+}
+function renderPlanSide() { $("#today-picks").replaceChildren(todayPicks()); }
+
+async function askClaudeToday() {
+  const st = plannerState();
+  const text = `Here's my planner from Self Syllabus. Today is ${st.today}.
+
+Projects:
+${st.ps}
+
+Open tasks (sorted by due date):
+${st.open}
+
+What should I work on today? Pick at most 3 things, overdue first, with one sentence on why for each. If I'm overloaded, tell me which tasks to move and to which dates. Keep it short.`;
+  if (await copyText(text)) toast("Copied. Paste it into claude.ai.");
+  else { $("#handoff").hidden = false; $("#handoff-prompt").value = text; $("#handoff-details").open = true; $("#handoff-prompt").select(); toast("Copy the request in the box, then paste it into claude.ai."); }
+}
+
+// Prefill the form from a project (used by "Plan this project" buttons).
+function startPlan(p) {
+  $("#pf-name").value = p.name; $("#pf-goal").value = p.goal || ""; $("#pf-target").value = p.target || "";
+  formError(""); showView("plan"); setTimeout(() => $("#pf-name").focus(), 0);
+}
+
+$("#pf-quick").addEventListener("click", quickPlan);
+$("#pf-claude").addEventListener("click", startHandoff);
+$("#plan-form").addEventListener("submit", e => { e.preventDefault(); quickPlan(); });
+$("#handoff-copy").addEventListener("click", async () => { if (await copyText($("#handoff-prompt").value)) toast("Copied."); else { $("#handoff-prompt").select(); toast("Press Ctrl+C to copy."); } });
+$("#handoff-read").addEventListener("click", readHandoffReply);
+$("#handoff-cancel").addEventListener("click", () => { $("#handoff").hidden = true; });
+$("#today-claude").addEventListener("click", askClaudeToday);
+
+/* ---------- browser reminders ---------- */
+// Uses the browser's Notification API. Reminders fire while a Self Syllabus tab is open (it can be in the background).
+const NOTIFIED_KEY = "selfsyllabus.notified.v1";
+let reminderTimer = null;
+
+function setNotify(text, btnText, onClick) {
+  $("#notify-text").textContent = text;
+  const b = $("#notify-btn"); b.hidden = !btnText; b.textContent = btnText || ""; b.onclick = onClick || null;
+}
+
+function initReminders() {
+  if (!("Notification" in window)) { setNotify("This browser doesn't support pop-up notifications. Check the Schedule tab for what's due."); return; }
+  if (!window.isSecureContext) { setNotify("Pop-up reminders need the app to be opened over https or on localhost."); return; }
+  const st = Notification.permission;
+  if (st === "granted") { setNotify("On. You'll get a morning summary, a heads-up an hour before timed tasks, and a nudge when they're due, as long as a Self Syllabus tab is open."); startReminders(); }
+  else if (st === "default") setNotify("Get a pop-up when tasks are due.", "Turn on reminders", async () => {
+    try { await Notification.requestPermission(); } catch {}
+    initReminders();
+    if (Notification.permission === "granted") showNote("Reminders are on. You'll hear from Self Syllabus when tasks are due.");
+  });
+  else setNotify("Notifications are blocked for this site. To turn them on, click the icon to the left of the address bar, allow Notifications, then reload the page.");
+}
+
+function showNote(body) {
+  const n = new Notification("Self Syllabus", { body, icon: "icon.svg", tag: "selfsyllabus-" + body.slice(0, 40) });
+  n.onclick = () => { window.focus(); showView("today"); n.close(); };
+}
+
+function startReminders() { if (reminderTimer) return; checkReminders(); reminderTimer = setInterval(checkReminders, 60000); }
+
+function checkReminders() {
+  if (S.mode === "loading" || !("Notification" in window) || Notification.permission !== "granted") return;
+  const sent = lsGet(NOTIFIED_KEY, {}); const now = new Date(); const today = todayStr(); const fresh = [];
+  const open = openTasks();
+  // Morning summary, once a day after 8 AM (or on first open after that).
+  if (now.getHours() >= 8 && !sent["day:" + today]) {
+    const dueToday = open.filter(t => t.due === today); const late = open.filter(t => t.due && t.due < today);
+    if (dueToday.length || late.length) {
+      const names = dueToday.slice(0, 3).map(t => t.title).join("; ");
+      fresh.push({ key: "day:" + today, body: `${dueToday.length ? `Due today (${dueToday.length}): ${names}${dueToday.length > 3 ? "…" : ""}` : "Nothing new due today."}${late.length ? ` · ${late.length} overdue` : ""}` });
+    } else sent["day:" + today] = Date.now();
+  }
+  for (const t of open) {
+    if (!t.due || !t.time || t.due !== today) continue;
+    const [H, M] = t.time.split(":").map(Number); const at = new Date(now.getFullYear(), now.getMonth(), now.getDate(), H, M);
+    const mins = (at - now) / 60000;
+    if (mins <= 0 && mins > -60 && !sent["due:" + t.id + t.due + t.time]) fresh.push({ key: "due:" + t.id + t.due + t.time, body: `Due now: ${t.title}` });
+    else if (mins > 0 && mins <= 60 && !sent["soon:" + t.id + t.due + t.time]) fresh.push({ key: "soon:" + t.id + t.due + t.time, body: `Due in ${Math.round(mins)} min (${fmtTime(t.time)}): ${t.title}` });
+  }
+  // Mark before showing, so two open tabs don't both notify.
+  for (const n of fresh.slice(0, 3)) sent[n.key] = Date.now();
+  for (const [k, v] of Object.entries(sent)) if (Date.now() - v > 3 * 86400000) delete sent[k];
+  lsSet(NOTIFIED_KEY, sent);
+  for (const n of fresh.slice(0, 3)) { try { showNote(n.body); } catch (e) { console.error(e); } }
+  // Show the overdue count in the tab title.
+  const late = open.filter(t => t.due && t.due < today).length;
+  document.title = late ? `(${late}) Self Syllabus` : "Self Syllabus";
+}
+
+/* ---------- boot ---------- */
+$("#term").textContent = `Week ${isoWeek(new Date())} · ${fmtDate(todayStr())}, ${new Date().getFullYear()}`;
+$("#qa-date").value = todayStr();
+initStore();
+initReminders();
+setInterval(() => { if (S.mode !== "loading") render(); }, 5 * 60000); // roll over at midnight
+</script>
+</body>
+</html>

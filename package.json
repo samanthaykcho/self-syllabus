@@ -1,0 +1,13 @@
+{
+  "name": "self-syllabus",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Personal planner that breaks big goals into assignment-style deadlines, with quick plans and a copy-and-paste handoff to Claude.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
